@@ -1484,10 +1484,8 @@ def test_setup_entry_creates_repair_after_retryable_failure_repeats(
         },
     )
     hass = _FakeHass()
-    hass.data[integration.DOMAIN] = {
-        integration._SETUP_RETRY_FAILURES_DATA_KEY: {
-            entry.entry_id: {"second-location"}
-        }
+    hass.data[integration._SETUP_RETRY_FAILURES_DATA_KEY] = {
+        entry.entry_id: {"second-location"}
     }
 
     created_coordinators: list[str] = []
@@ -4676,10 +4674,8 @@ def test_setup_entry_clears_location_repairs_for_deleted_subentries(
         subentries={active_subentry.subentry_id: active_subentry},
     )
     hass = _FakeHass()
-    hass.data[integration.DOMAIN] = {
-        integration._SETUP_RETRY_FAILURES_DATA_KEY: {
-            entry.entry_id: {"active-location", "deleted-location"}
-        }
+    hass.data[integration._SETUP_RETRY_FAILURES_DATA_KEY] = {
+        entry.entry_id: {"active-location", "deleted-location"}
     }
     stale_invalid_issue_id = (
         integration_modules.issue_helpers.invalid_stored_location_issue_id(
@@ -4724,9 +4720,7 @@ def test_setup_entry_clears_location_repairs_for_deleted_subentries(
 
     assert stale_invalid_issue_id not in registry.issues
     assert stale_setup_issue_id not in registry.issues
-    assert (
-        hass.data[integration.DOMAIN][integration._SETUP_RETRY_FAILURES_DATA_KEY] == {}
-    )
+    assert hass.data[integration._SETUP_RETRY_FAILURES_DATA_KEY] == {}
     deleted_issue_ids = {issue_id for _hass, _domain, issue_id in registry.deleted}
     assert stale_invalid_issue_id in deleted_issue_ids
     assert stale_setup_issue_id in deleted_issue_ids
@@ -4774,10 +4768,8 @@ def test_setup_entry_clears_location_setup_failed_repair_on_success(
     )
     assert issue_id in registry.issues
     hass = _FakeHass()
-    hass.data[integration.DOMAIN] = {
-        integration._SETUP_RETRY_FAILURES_DATA_KEY: {
-            entry.entry_id: {subentry.subentry_id}
-        }
+    hass.data[integration._SETUP_RETRY_FAILURES_DATA_KEY] = {
+        entry.entry_id: {subentry.subentry_id}
     }
 
     class _StubCoordinator:
@@ -4797,9 +4789,7 @@ def test_setup_entry_clears_location_setup_failed_repair_on_success(
         for _hass, domain, deleted_issue_id in registry.deleted
     )
     assert issue_id not in registry.issues
-    assert (
-        hass.data[integration.DOMAIN][integration._SETUP_RETRY_FAILURES_DATA_KEY] == {}
-    )
+    assert hass.data[integration._SETUP_RETRY_FAILURES_DATA_KEY] == {}
 
 
 def test_setup_entry_does_not_create_repair_issue_for_temporal_refresh_failure(

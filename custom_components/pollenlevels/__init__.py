@@ -16,6 +16,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.util.hass_dict import HassEntryKey
 
 from .client import GooglePollenApiClient, PollenTransportError
 from .const import (
@@ -72,7 +73,9 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 _LOGGER = logging.getLogger(__name__)
 TARGET_ENTRY_VERSION = 6
 _SETUP_FAILURE_REASON_MAX_LENGTH = 240
-_SETUP_RETRY_FAILURES_DATA_KEY = "setup_retry_failures"
+_SETUP_RETRY_FAILURES_DATA_KEY: HassEntryKey[set[str]] = HassEntryKey(
+    f"{DOMAIN}_setup_retry_failures"
+)
 _MAX_CONSECUTIVE_TRANSPORT_SETUP_FAILURES = 2
 _NON_RETRYABLE_SETUP_FAILURE_TYPES = frozenset({"InvalidStoredLocation"})
 PLATFORMS = ["sensor", "button"]
@@ -187,8 +190,7 @@ def _location_setup_failure(
 
 def _entry_setup_retry_failures(hass: HomeAssistant, entry_id: str) -> set[str]:
     """Return setup failures that already received an automatic retry."""
-    domain_data = hass.data.setdefault(DOMAIN, {})
-    retry_failures = domain_data.setdefault(_SETUP_RETRY_FAILURES_DATA_KEY, {})
+    retry_failures = hass.data.setdefault(_SETUP_RETRY_FAILURES_DATA_KEY, {})
     return retry_failures.setdefault(entry_id, set())
 
 
@@ -210,8 +212,7 @@ def _clear_setup_retry_failure(
     hass: HomeAssistant, entry_id: str, subentry_id: str
 ) -> None:
     """Clear retry bookkeeping for a location that no longer needs it."""
-    domain_data = hass.data.get(DOMAIN, {})
-    retry_failures = domain_data.get(_SETUP_RETRY_FAILURES_DATA_KEY, {})
+    retry_failures = hass.data.get(_SETUP_RETRY_FAILURES_DATA_KEY, {})
     entry_failures = retry_failures.get(entry_id)
     if not entry_failures:
         return
@@ -224,8 +225,7 @@ def _prune_setup_retry_failures(
     hass: HomeAssistant, entry_id: str, active_subentry_ids: set[str]
 ) -> None:
     """Drop retry bookkeeping for locations that are no longer configured."""
-    domain_data = hass.data.get(DOMAIN, {})
-    retry_failures = domain_data.get(_SETUP_RETRY_FAILURES_DATA_KEY, {})
+    retry_failures = hass.data.get(_SETUP_RETRY_FAILURES_DATA_KEY, {})
     entry_failures = retry_failures.get(entry_id)
     if not entry_failures:
         return

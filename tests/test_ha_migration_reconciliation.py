@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, call
 
 import pytest
 from aiointercept import CallbackResult, aiointercept
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 
 from custom_components.pollenlevels.const import CONF_API_KEY, DOMAIN
@@ -214,8 +215,26 @@ async def test_reconciliation_failures_do_not_loop(
     if failure == "local":
         _assert_accounted(parent)
         assert target in parent.runtime_data.failed_locations
-        # Existing local retry policy may retry once, independently of migration.
-        assert 1 <= reload.await_count <= 2
+        from custom_components.pollenlevels import _SETUP_RETRY_FAILURES_DATA_KEY
+        from custom_components.pollenlevels.issue_helpers import (
+            location_setup_failed_issue_id,
+        )
+
+        assert set(parent.runtime_data.locations) == parent.subentries.keys() - {target}
+        assert parent.runtime_data.locations
+        assert reload.await_args_list == [call(parent.entry_id)] * 2
+        issue_id = location_setup_failed_issue_id(parent.entry_id, target)
+        registry = ir.async_get(hass)
+        assert registry.async_get_issue(DOMAIN, issue_id) is not None
+
+        controls["callback"] = None
+        assert await hass.config_entries.async_reload(parent.entry_id)
+        await hass.async_block_till_done()
+        _assert_accounted(parent)
+        assert set(parent.runtime_data.locations) == parent.subentries.keys()
+        assert registry.async_get_issue(DOMAIN, issue_id) is None
+        assert parent.entry_id not in hass.data[_SETUP_RETRY_FAILURES_DATA_KEY]
+        assert reload.await_args_list == [call(parent.entry_id)] * 3
     else:
         expected = (
             ConfigEntryState.SETUP_ERROR
