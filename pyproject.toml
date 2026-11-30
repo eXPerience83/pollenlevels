@@ -15,7 +15,7 @@ test = [
     "pytest-asyncio==1.4.0",
     "pytest-cov==7.1.0",
     "aiointercept==0.1.12",
-    "packaging==26.3",
+    "packaging==26.4",
     "pytest-homeassistant==2026.11.3",
     "homeassistant==2026.11.3",
 ]
