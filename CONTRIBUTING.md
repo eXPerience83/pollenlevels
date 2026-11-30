@@ -72,6 +72,12 @@ explicitly reframes them as Marketplace work.
   `pytest-asyncio`) are intentionally owner-managed and excluded from Renovate;
   review and update them together in a dedicated owner-reviewed compatibility
   change. `uv.lock` maintenance is reviewed weekly.
+- Non-versioned GitHub Actions digest updates use a separate Renovate group.
+  The 72-hour age check remains enabled; missing timestamps are tolerated only
+  for the `github-digest` datasource because Renovate can lose them in the
+  branch status check. Before merging, independently verify the exact upstream
+  commit is at least 72 hours old, review the diff, and require green current-head
+  CI. If the timestamp cannot be verified, do not merge. No automerge.
 - Required CI is locked and reproducible. The daily latest-Home-Assistant canary
   is fresh-resolving and advisory: it tests the latest supported official HA/
   pytest pair, without modifying committed pins. The 2026.11.0 floor is

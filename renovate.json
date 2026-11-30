@@ -66,6 +66,26 @@
       "internalChecksFilter": "strict"
     },
     {
+      "description": "Isolate non-versioned GitHub Actions digest updates; manually verify 72-hour commit maturity if Renovate lacks a timestamp",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepTypes": [
+        "action"
+      ],
+      "matchDatasources": [
+        "github-digest"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "groupName": "GitHub Actions branch digest updates",
+      "minimumReleaseAge": "3 days",
+      "minimumReleaseAgeBehaviour": "timestamp-optional",
+      "internalChecksFilter": "strict",
+      "automerge": false
+    },
+    {
       "description": "Keep major GitHub Actions updates individually reviewable",
       "matchManagers": [
         "github-actions"
