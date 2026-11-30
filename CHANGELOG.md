@@ -1,5 +1,35 @@
 # Changelog
 
+## [5.0.2] - 2026-11-30
+
+**Maintenance release for Home Assistant 2026.11.0 or newer.** No intended
+changes to entity/device identity, storage migrations, public forecasts,
+services, or the minimum supported Home Assistant version.
+
+### Changed
+
+- Use Home Assistant's typed entry keys for setup retry and migration
+  reconciliation state, preserving their lifetimes across reloads (#536).
+- Simplify location Repairs cleanup by using the Issue Registry as the sole
+  source of truth. Strengthen regression tests for automatic retry, recovery,
+  and selective cleanup of persisted, dismissed, and inactive Repairs (#536).
+- Refresh locked development tooling and the official Home Assistant 2026.11.3
+  test baseline while retaining the independent 2026.11.0 compatibility lane.
+  Improve reviewed dependency updates and isolate branch digest maturity
+  checks (#517, #525, #527–#530, #537).
+
+### Security
+
+- Add Gitleaks PR secret scanning and reachable Git history auditing to the
+  development process (#523, #524). These checks do not imply a runtime
+  vulnerability was found or fixed.
+
+Before upgrading, keep a complete Home Assistant backup and back up any
+external Recorder database separately. For upgrades from 4.x or older, follow
+[the 5.0 preparation guide](PREPARATION_5.0.md); replacing 5.x integration
+files with 4.x files after migration is not a supported downgrade. Real
+historical upgrade and restore trials remain deferred, not certified.
+
 ## [5.0.1] - 2026-11-20
 
 **Maintenance release for Home Assistant 2026.11.0 or newer.** No intended
