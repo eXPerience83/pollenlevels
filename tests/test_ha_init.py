@@ -27,6 +27,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import (
     MockConfigEntry,
     async_fire_time_changed,
+    flush_store,
 )
 
 from custom_components.pollenlevels.const import (
@@ -659,8 +660,9 @@ async def test_ha_expired_api_key_reload_preserves_registry_identity(
 
 async def test_ha_stale_location_repairs_are_discovered_from_registry(
     hass: HomeAssistant,
+    hass_storage: dict[str, Any],
 ) -> None:
-    """Stale Repairs should be deleted without runtime issue bookkeeping."""
+    """Stale Repairs should be deleted from a registry restored from storage."""
     clear_integration_modules()
     from custom_components.pollenlevels.const import DOMAIN
     from custom_components.pollenlevels.issue_helpers import (
@@ -692,7 +694,23 @@ async def test_ha_stale_location_repairs_are_discovered_from_registry(
     _create_test_repair(hass, DOMAIN, other_entry_issue_id)
     _create_test_repair(hass, "other_domain", stale_issue_id)
 
-    assert "location_repair_issue_ids" not in hass.data.get(DOMAIN, {})
+    ir.async_ignore_issue(hass, DOMAIN, stale_issue_id, True)
+    original_registry = ir.async_get(hass)
+    await flush_store(original_registry._store)
+    assert ir.STORAGE_KEY in hass_storage
+
+    hass.data.pop(ir.DATA_REGISTRY)
+    ir.async_get.cache_clear()
+    await ir.async_load(hass)
+    registry = ir.async_get(hass)
+    assert registry is not original_registry
+    persistent_issue = registry.async_get_issue(DOMAIN, stale_issue_id)
+    assert persistent_issue is not None
+    assert persistent_issue.is_persistent and persistent_issue.active
+    assert persistent_issue.dismissed_version is not None
+    nonpersistent_issue = registry.async_get_issue(DOMAIN, stale_invalid_issue_id)
+    assert nonpersistent_issue is not None
+    assert not nonpersistent_issue.is_persistent and not nonpersistent_issue.active
 
     delete_stale_location_subentry_issues(
         hass,
@@ -700,7 +718,6 @@ async def test_ha_stale_location_repairs_are_discovered_from_registry(
         active_subentry_ids={"active-location"},
     )
 
-    registry = ir.async_get(hass)
     assert registry.async_get_issue(DOMAIN, stale_issue_id) is None
     assert registry.async_get_issue(DOMAIN, stale_invalid_issue_id) is None
     assert registry.async_get_issue(DOMAIN, legacy_issue_id) is not None
@@ -716,6 +733,7 @@ async def test_ha_remove_entry_clears_only_owned_location_repairs(
 ) -> None:
     """Removing a config entry should delete only its location Repairs."""
     clear_integration_modules()
+    from custom_components.pollenlevels import _SETUP_RETRY_FAILURES_DATA_KEY
     from custom_components.pollenlevels.const import DOMAIN
     from custom_components.pollenlevels.issue_helpers import (
         PER_DAY_FORECAST_SENSORS_REMOVED_ISSUE_ID,
@@ -741,7 +759,7 @@ async def test_ha_remove_entry_clears_only_owned_location_repairs(
         DOMAIN,
         PER_DAY_FORECAST_SENSORS_REMOVED_ISSUE_ID,
     )
-    hass.data.setdefault(DOMAIN, {})["setup_retry_failures"] = {
+    hass.data[_SETUP_RETRY_FAILURES_DATA_KEY] = {
         entry_id: {"location-madrid"},
         "entry-other": {"other-location"},
     }
@@ -761,7 +779,7 @@ async def test_ha_remove_entry_clears_only_owned_location_repairs(
         )
         is not None
     )
-    assert hass.data[DOMAIN]["setup_retry_failures"] == {
+    assert hass.data[_SETUP_RETRY_FAILURES_DATA_KEY] == {
         "entry-other": {"other-location"}
     }
 

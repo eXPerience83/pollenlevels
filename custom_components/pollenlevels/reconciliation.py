@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.util.hass_dict import HassEntryKey
 
 from .const import DOMAIN
 
@@ -15,8 +16,6 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .runtime import PollenLevelsConfigEntry
-
-_DATA_KEY = f"{DOMAIN}_migration_reconciliation"
 
 
 @dataclass
@@ -90,6 +89,11 @@ class _Reconciliation:
                     return
         finally:
             self.close()
+
+
+_DATA_KEY: HassEntryKey[_Reconciliation] = HassEntryKey(
+    f"{DOMAIN}_migration_reconciliation"
+)
 
 
 def async_reconcile_migrated_locations(
