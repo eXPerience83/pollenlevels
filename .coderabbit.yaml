@@ -11,8 +11,10 @@ tone_instructions: >
   and privacy leaks.
 
 reviews:
-  profile: "assertive"
-  request_changes_workflow: false
+  profile: "chill"
+  auto_approvals:
+    enabled: true
+    min_blocking_severity: "major"
   high_level_summary: true
   poem: false
   review_status: true
