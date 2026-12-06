@@ -19,7 +19,7 @@ reviews:
   poem: false
   review_status: true
   in_progress_fortune: false
-  enable_prompt_for_ai_agents: false
+  enable_prompt_for_ai_agents: true
   abort_on_close: true
   disable_cache: false
 
@@ -33,6 +33,12 @@ reviews:
     unit_tests:
       enabled: false
     simplify:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
       enabled: false
 
   auto_review:
