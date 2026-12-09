@@ -6,7 +6,11 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import (
+    area_registry as ar,
+    device_registry as dr,
+    entity_registry as er,
+)
 
 from custom_components.pollenlevels.const import DOMAIN
 from tests._ha_stubs import clear_integration_modules
@@ -234,10 +238,11 @@ async def test_atomic_move_and_noop_counters(
         identifiers={(DOMAIN, "atomic-device")},
         connections={("test", "synthetic-connection")},
     )
+    area = ar.async_get(hass).async_create("User area")
     device = registry.async_update_device(
         device.id,
         name_by_user="User name",
-        area_id="user-area",
+        area_id=area.id,
         disabled_by=dr.DeviceEntryDisabler.USER,
     )
     location = _MigrationLocation(source, "Home", {}, source.entry_id, None)
