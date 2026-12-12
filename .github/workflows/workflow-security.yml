@@ -6,12 +6,14 @@ on:
   pull_request:
     branches: [main, prep/5.0-ha-2026.10.4]
   workflow_dispatch:
+  schedule:
+    - cron: "37 3 * * 1"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'scheduled' || github.event_name == 'workflow_dispatch' && 'manual' || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -108,3 +110,33 @@ jobs:
             --collect=workflows \
             --strict-collection \
             .
+
+  python-dependency-audit:
+    # Periodic/ad hoc advisory audit, not a required PR status check.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version-file: .python-version
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version-file: pyproject.toml
+          enable-cache: false
+
+      - name: Audit locked Python development dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv --version
+          # Audit the locked release tooling group (lint + test), not a newly resolved graph.
+          uv audit --locked --only-group release --python-version "$(cat .python-version)"

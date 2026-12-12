@@ -285,6 +285,15 @@ actions pinned to reviewed full commit SHAs with readable version comments,
 `shell: bash` for steps using `set -euo pipefail`. Keep actionlint and zizmor
 blocking and do not add broad security ignores to make a workflow pass.
 
+The Workflow Security workflow also runs weekly and on manual dispatch. The
+scheduled/manual Python dependency audit uses the repository-pinned uv and
+OSV to inspect the locked release tooling group (lint and test), without
+updating the lock or installing a new scanner. Treat findings as actionable
+review evidence, not proof of a vulnerable integration release: the separate
+minimum-HA requirements graph and host Home Assistant runtime are outside
+this audit. Do not ignore findings or make this scheduled job a required PR
+check without a separate reviewed decision.
+
 ## Commit, PR, and release discipline
 
 - Use focused Conventional Commit subjects, for example
