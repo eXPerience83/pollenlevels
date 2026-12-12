@@ -5,7 +5,9 @@
     "helpers:pinGitHubActionDigests",
     "customManagers:githubActionsVersions"
   ],
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "timezone": "Europe/Madrid",
   "schedule": [
     "* 0-5 * * 1"
