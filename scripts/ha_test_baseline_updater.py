@@ -544,7 +544,8 @@ def _validate_local_record(
                     )
                 if name in previous_tools:
                     if (
-                        old_specifier != f"=={previous_tools[name]}" or name in seen_tools
+                        old_specifier != f"=={previous_tools[name]}"
+                        or name in seen_tools
                     ):
                         raise UpdaterError(
                             "local managed harness tool metadata mismatch"
