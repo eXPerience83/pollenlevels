@@ -281,18 +281,24 @@ def test_unpromotable_selected_harness_pair_rejected(ha: str, official: str) -> 
 
 
 @pytest.mark.parametrize(
-    "text",
+    ("text", "message"),
     [
-        _pyproject().replace('"homeassistant==2026.11.0",\n', ""),
-        _pyproject().replace(
-            '    "homeassistant==2026.11.0",\n',
-            '    "homeassistant==2026.11.0",\n    "homeassistant==2026.11.0",\n',
+        (
+            _pyproject().replace('"homeassistant==2026.11.0",\n', ""),
+            "test dependency group must contain exact HA and OFFICIAL pins",
+        ),
+        (
+            _pyproject().replace(
+                '    "homeassistant==2026.11.0",\n',
+                '    "homeassistant==2026.11.0",\n    "homeassistant==2026.11.0",\n',
+            ),
+            "test dependency homeassistant must have one exact unique pin",
         ),
     ],
 )
-def test_missing_or_ambiguous_pyproject_pin_fails(text: str) -> None:
-    """Text replacement requires exactly one direct pin occurrence."""
-    with pytest.raises(UpdaterError, match="exact homeassistant pin"):
+def test_missing_or_ambiguous_pyproject_pin_fails(text: str, message: str) -> None:
+    """Direct test pins must be exact and unique."""
+    with pytest.raises(UpdaterError, match=message):
         update_pyproject(text, _update_plan())
 
 
@@ -659,3 +665,126 @@ def test_pyproject_update_retires_old_pair_package_cutoffs() -> None:
     assert "One-time artifact-bounded waiver" not in updated
     assert "[tool.ruff]\nline-length = 88" in updated
     assert '"homeassistant==2026.12.0"' in updated
+
+
+def _plan_with_tools(
+    requirements: list[str] | None = None,
+    *,
+    include_asyncio: bool = True,
+) -> BaselinePlan:
+    project = _project()
+    pins = [
+        "homeassistant==2026.11.0",
+        "pytest-homeassistant==2026.11.0",
+        "pytest==9.0.3",
+        "pytest-cov==7.1.0",
+    ]
+    if include_asyncio:
+        pins.append("pytest-asyncio==1.4.0")
+    project["dependency-groups"] = {"test": pins}
+    official = _release(NOW - timedelta(days=4))
+    official["info"] = {
+        "requires_dist": (
+            ["pytest==9.2.0", "pytest-asyncio==1.5.0"]
+            if requirements is None
+            else requirements
+        )
+    }
+    return make_plan(
+        project,
+        _selection("2026.12.0", "2026.12.0"),
+        _release(NOW - timedelta(days=4)),
+        official,
+        NOW,
+    )
+
+
+def _pyproject_with_tools(*, include_asyncio: bool = True) -> str:
+    pins = '    "pytest==9.0.3",\n    "pytest-cov==7.1.0",\n'
+    if include_asyncio:
+        pins += '    "pytest-asyncio==1.4.0",\n'
+    return _pyproject().replace("test = [\n", "test = [\n" + pins, 1)
+
+
+@pytest.mark.parametrize("include_asyncio", [True, False])
+def test_updater_follows_existing_exact_harness_tool_pins(
+    include_asyncio: bool,
+) -> None:
+    plan = _plan_with_tools(include_asyncio=include_asyncio)
+    updated = update_pyproject(
+        _pyproject_with_tools(include_asyncio=include_asyncio), plan
+    )
+
+    assert '"pytest==9.2.0"' in updated
+    assert ('"pytest-asyncio==1.5.0"' in updated) is include_asyncio
+    assert '"pytest-cov==7.1.0"' in updated
+    assert 'exclude-newer = "3 days"' in updated
+    assert "exclude-newer-package" not in updated
+
+
+@pytest.mark.parametrize(
+    "requirements",
+    [
+        ["pytest>=9.2.0", "pytest-asyncio==1.5.0"],
+        ["pytest==9.*", "pytest-asyncio==1.5.0"],
+        ["pytest==9.2.0"],
+        ["pytest==9.2.0", "pytest==9.2.0", "pytest-asyncio==1.5.0"],
+        ["pytest==9.2.0; python_version >= '3.14'", "pytest-asyncio==1.5.0"],
+        ["pytest==9.2.0rc1", "pytest-asyncio==1.5.0"],
+    ],
+)
+def test_ambiguous_harness_tool_requirements_fail_closed(
+    requirements: list[str],
+) -> None:
+    with pytest.raises(UpdaterError, match="OFFICIAL"):
+        _plan_with_tools(requirements)
+
+
+def test_managed_tool_plan_rejects_stale_direct_pin() -> None:
+    text = _pyproject_with_tools().replace("pytest==9.0.3", "pytest==9.1.0")
+    with pytest.raises(UpdaterError, match="managed harness tool"):
+        update_pyproject(text, _plan_with_tools())
+
+
+def _lock_with_tools(ha: str, pytest_version: str, asyncio_version: str) -> str:
+    text = _lock(ha=ha, official=ha)
+    text = text.replace(
+        'dependencies = [{ name = "homeassistant" }]',
+        'dependencies = [{ name = "homeassistant" }, { name = "pytest" }, '
+        '{ name = "pytest-asyncio" }]',
+        1,
+    )
+    text = text.replace(
+        '{ name = "pytest-homeassistant" }]',
+        '{ name = "pytest-homeassistant" }, { name = "pytest" }, '
+        '{ name = "pytest-asyncio" }]',
+    )
+    text = text.replace(
+        f'    {{ name = "pytest-homeassistant", specifier = "=={ha}" }},',
+        f'    {{ name = "pytest-homeassistant", specifier = "=={ha}" }},\n'
+        f'    {{ name = "pytest", specifier = "=={pytest_version}" }},\n'
+        f'    {{ name = "pytest-asyncio", specifier = "=={asyncio_version}" }},',
+    )
+    return (
+        text
+        + f'\n[[package]]\nname = "pytest"\nversion = "{pytest_version}"\n'
+        + 'source = { registry = "https://pypi.org/simple" }\n'
+        + f'\n[[package]]\nname = "pytest-asyncio"\nversion = "{asyncio_version}"\n'
+        + 'source = { registry = "https://pypi.org/simple" }\n'
+    )
+
+
+def test_reviewed_harness_tool_lock_movement_only() -> None:
+    before = _lock_with_tools("2026.11.0", "9.0.3", "1.4.0")
+    after = _lock_with_tools("2026.12.0", "9.2.0", "1.5.0")
+    plan = _plan_with_tools()
+
+    validate_lock_delta(before, after, "2026.12.0", "2026.12.0", plan=plan)
+    with pytest.raises(UpdaterError):
+        validate_lock_delta(before, after, "2026.12.0", "2026.12.0")
+    wrong = after.replace('specifier = "==9.2.0"', 'specifier = "==9.1.0"')
+    with pytest.raises(UpdaterError, match="target specifier"):
+        validate_lock_delta(before, wrong, "2026.12.0", "2026.12.0", plan=plan)
+    wrong = after.replace('version = "1.5.0"', 'version = "1.4.0"')
+    with pytest.raises(UpdaterError, match="pytest-asyncio"):
+        validate_lock_delta(before, wrong, "2026.12.0", "2026.12.0", plan=plan)

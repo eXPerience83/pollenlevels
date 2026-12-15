@@ -49,6 +49,7 @@ HOMEASSISTANT = "homeassistant"
 OFFICIAL = "pytest-homeassistant"
 LOCAL_PACKAGE = "pollenlevels"
 TARGET_PACKAGES = (HOMEASSISTANT, OFFICIAL)
+HARNESS_TOOLS = ("pytest", "pytest-asyncio")
 PIN_TEMPLATE = '    "{name}=={version}",'
 COOLDOWN_PATTERN = re.compile(r"^(?P<days>[1-9][0-9]*) days$")
 
@@ -75,6 +76,7 @@ class BaselinePlan:
     status: str
     skipped_unavailable_official: tuple[str, ...] = ()
     cooldown_overridden: bool = False
+    tool_pins: tuple[tuple[str, str, str], ...] = ()
 
 
 def _exact_test_pins(project: Mapping[str, object]) -> dict[str, str]:
@@ -94,11 +96,13 @@ def _exact_test_pins(project: Mapping[str, object]) -> dict[str, str]:
                 "test dependency group contains an invalid requirement"
             ) from err
         name = canonicalize_name(requirement.name)
-        if name not in TARGET_PACKAGES:
+        if name not in (*TARGET_PACKAGES, *HARNESS_TOOLS):
             continue
         specifiers = tuple(requirement.specifier)
         if (
             requirement.url is not None
+            or requirement.marker is not None
+            or requirement.extras
             or len(specifiers) != 1
             or specifiers[0].operator != "=="
             or specifiers[0].version.endswith(".*")
@@ -106,11 +110,59 @@ def _exact_test_pins(project: Mapping[str, object]) -> dict[str, str]:
         ):
             raise UpdaterError(f"test dependency {name} must have one exact unique pin")
         pins[name] = specifiers[0].version
-    if set(pins) != set(TARGET_PACKAGES):
+    if not set(TARGET_PACKAGES).issubset(pins):
         raise UpdaterError(
             "test dependency group must contain exact HA and OFFICIAL pins"
         )
     return pins
+
+
+def _plan_tool_pins(
+    pins: Mapping[str, str], official_release: Mapping[str, object]
+) -> tuple[tuple[str, str, str], ...]:
+    """Follow exact upstream requirements for already-declared harness tools."""
+    names = set(pins).intersection(HARNESS_TOOLS)
+    if not names:
+        return ()
+    info = official_release.get("info")
+    requirements = info.get("requires_dist") if isinstance(info, Mapping) else None
+    if not isinstance(requirements, list):
+        raise UpdaterError("OFFICIAL metadata has no requires_dist list")
+    selected: dict[str, str] = {}
+    for item in requirements:
+        if not isinstance(item, str):
+            raise UpdaterError("OFFICIAL metadata has an invalid requirement")
+        try:
+            requirement = Requirement(item)
+        except Exception as err:
+            raise UpdaterError("OFFICIAL metadata has an invalid requirement") from err
+        name = canonicalize_name(requirement.name)
+        if name not in names:
+            continue
+        specifiers = tuple(requirement.specifier)
+        if (
+            name in selected
+            or requirement.marker is not None
+            or requirement.url is not None
+            or requirement.extras
+            or len(specifiers) != 1
+            or specifiers[0].operator != "=="
+            or specifiers[0].version.endswith(".*")
+        ):
+            raise UpdaterError(
+                f"OFFICIAL must declare one unconditional exact {name} pin"
+            )
+        version = specifiers[0].version
+        try:
+            parsed = Version(version)
+        except InvalidVersion as err:
+            raise UpdaterError(f"invalid OFFICIAL {name} version") from err
+        if parsed.is_prerelease or parsed.local is not None:
+            raise UpdaterError(f"OFFICIAL {name} version must be stable")
+        selected[name] = version
+    if set(selected) != names:
+        raise UpdaterError("OFFICIAL metadata lacks exact managed harness tool pins")
+    return tuple((name, pins[name], selected[name]) for name in sorted(names))
 
 
 def cooldown_days(project: Mapping[str, object]) -> int:
@@ -262,6 +314,7 @@ def make_plan(
         ),
         status=status,
         cooldown_overridden=cooldown_overridden,
+        tool_pins=_plan_tool_pins(pins, official_release) if status == "update" else (),
     )
 
 
@@ -284,7 +337,14 @@ def update_pyproject(text: str, plan: BaselinePlan) -> str:
     """Apply reviewed direct pins and narrowly scoped or normalized uv cutoffs."""
     if plan.status not in {"update", "normalize"}:
         raise UpdaterError("pyproject mutation requires an update or normalization")
-    current_cutoffs = configured_cutoffs(tomllib.loads(text))
+    current_project = tomllib.loads(text)
+    current_cutoffs = configured_cutoffs(current_project)
+    current_pins = _exact_test_pins(current_project)
+    tool_pins = {name: old for name, old, _ in plan.tool_pins}
+    if plan.status == "update" and tool_pins != {
+        name: current_pins[name] for name in HARNESS_TOOLS if name in current_pins
+    }:
+        raise UpdaterError("managed harness tool pins differ from the reviewed plan")
     if plan.status == "normalize" and not current_cutoffs:
         raise UpdaterError("normalization requires an existing package cutoff")
     result = text
@@ -306,6 +366,7 @@ def update_pyproject(text: str, plan: BaselinePlan) -> str:
         replacements = (
             (OFFICIAL, plan.current_official, plan.selected_official),
             (HOMEASSISTANT, plan.current_homeassistant, plan.selected_homeassistant),
+            *plan.tool_pins,
         )
         for name, old_version, new_version in replacements:
             old = PIN_TEMPLATE.format(name=name, version=old_version)
@@ -358,8 +419,10 @@ def update_pyproject(text: str, plan: BaselinePlan) -> str:
     if (
         pins
         != {
+            **current_pins,
             HOMEASSISTANT: plan.selected_homeassistant,
             OFFICIAL: plan.selected_official,
+            **{name: new for name, _, new in plan.tool_pins},
         }
         or configured_cutoffs(project) != next_cutoffs
     ):
@@ -420,6 +483,7 @@ def _validate_local_record(
     after: list[dict[str, object]],
     homeassistant: str,
     official: str,
+    tool_pins: tuple[tuple[str, str, str], ...] = (),
 ) -> None:
     if len(before) != 1 or len(after) != 1:
         raise UpdaterError("uv.lock must contain exactly one local pollenlevels record")
@@ -447,6 +511,10 @@ def _validate_local_record(
     if set(old_requires) != set(new_requires):
         raise UpdaterError("local pollenlevels dependency groups changed")
     expected = {HOMEASSISTANT: homeassistant, OFFICIAL: official}
+    expected.update({name: new for name, _, new in tool_pins})
+    previous_tools = {name: old for name, old, _ in tool_pins}
+    if previous_tools and not {"test", "release"}.issubset(old_requires):
+        raise UpdaterError("local lock lacks managed harness tool groups")
     for group in old_requires:
         old_items = old_requires[group]
         new_items = new_requires[group]
@@ -454,6 +522,7 @@ def _validate_local_record(
             raise UpdaterError("local pollenlevels dependency metadata is invalid")
         if len(old_items) != len(new_items):
             raise UpdaterError("local pollenlevels dependency metadata changed")
+        seen_tools: set[str] = set()
         for old_item, new_item in zip(old_items, new_items, strict=True):
             if not isinstance(old_item, dict) or not isinstance(new_item, dict):
                 raise UpdaterError("local pollenlevels dependency metadata is invalid")
@@ -471,6 +540,15 @@ def _validate_local_record(
                     raise UpdaterError(
                         "unexpected local pollenlevels dependency metadata"
                     )
+                if name in previous_tools:
+                    if (
+                        old_specifier != f"=={previous_tools[name]}"
+                        or name in seen_tools
+                    ):
+                        raise UpdaterError(
+                            "local managed harness tool metadata mismatch"
+                        )
+                    seen_tools.add(name)
                 if new_specifier != f"=={expected[name]}":
                     raise UpdaterError(
                         "local pollenlevels target specifier is incorrect"
@@ -479,6 +557,9 @@ def _validate_local_record(
                 raise UpdaterError(
                     "unexpected local pollenlevels dependency metadata movement"
                 )
+
+        if group in {"test", "release"} and seen_tools != set(previous_tools):
+            raise UpdaterError("local lock lacks managed harness tool metadata")
 
 
 def validate_lock_delta(
@@ -516,11 +597,20 @@ def validate_lock_delta(
     after_groups = _package_groups(after)
     _validate_target_group(after_groups, HOMEASSISTANT, homeassistant)
     _validate_target_group(after_groups, OFFICIAL, official)
+    tool_pins = plan.tool_pins if plan is not None else ()
+    for name, old, new in tool_pins:
+        if name not in HARNESS_TOOLS or name not in _target_dependency_closure(
+            after_groups
+        ):
+            raise UpdaterError(f"managed tool {name} is outside the harness closure")
+        _validate_target_group(before_groups, name, old)
+        _validate_target_group(after_groups, name, new)
     _validate_local_record(
         before_groups.get(LOCAL_PACKAGE, []),
         after_groups.get(LOCAL_PACKAGE, []),
         homeassistant,
         official,
+        tool_pins,
     )
     target_closure = _target_dependency_closure(
         before_groups
@@ -547,6 +637,7 @@ def _read_plan(path: Path) -> BaselinePlan:
         value["skipped_unavailable_official"] = tuple(
             value.get("skipped_unavailable_official", ())
         )
+        value["tool_pins"] = tuple(tuple(item) for item in value.get("tool_pins", ()))
         return BaselinePlan(**value)
     except (OSError, TypeError, KeyError, json.JSONDecodeError) as err:
         raise UpdaterError("plan JSON is invalid") from err
