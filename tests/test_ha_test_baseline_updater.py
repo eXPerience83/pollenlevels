@@ -281,18 +281,24 @@ def test_unpromotable_selected_harness_pair_rejected(ha: str, official: str) -> 
 
 
 @pytest.mark.parametrize(
-    "text",
+    ("text", "message"),
     [
-        _pyproject().replace('"homeassistant==2026.11.0",\n', ""),
-        _pyproject().replace(
-            '    "homeassistant==2026.11.0",\n',
-            '    "homeassistant==2026.11.0",\n    "homeassistant==2026.11.0",\n',
+        (
+            _pyproject().replace('"homeassistant==2026.11.0",\n', ""),
+            "test dependency group must contain exact HA and OFFICIAL pins",
+        ),
+        (
+            _pyproject().replace(
+                '    "homeassistant==2026.11.0",\n',
+                '    "homeassistant==2026.11.0",\n    "homeassistant==2026.11.0",\n',
+            ),
+            "test dependency homeassistant must have one exact unique pin",
         ),
     ],
 )
-def test_missing_or_ambiguous_pyproject_pin_fails(text: str) -> None:
-    """Text replacement requires exactly one direct pin occurrence."""
-    with pytest.raises(UpdaterError, match="exact homeassistant pin"):
+def test_missing_or_ambiguous_pyproject_pin_fails(text: str, message: str) -> None:
+    """Direct test pins must be exact and unique."""
+    with pytest.raises(UpdaterError, match=message):
         update_pyproject(text, _update_plan())
 
 
