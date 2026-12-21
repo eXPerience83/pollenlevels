@@ -246,8 +246,8 @@ test = [
 
 [tool.uv]
 exclude-newer = "3 days"
-# Home Assistant 2026.11.0 requires Python 3.14.2+, while CI itself uses the
-# exact patch from .python-version. Keep the lock within the supported 3.14 line.
+# Keep the lock within the supported Python 3.14 line and the HA test baseline's
+# minimum patch. CI uses the exact interpreter patch from .python-version.
 """
 
 
@@ -257,7 +257,10 @@ def test_pyproject_updates_exact_two_pins_preserving_other_comments() -> None:
 
     assert '"homeassistant==2026.12.0"' in updated
     assert '"pytest-homeassistant==2026.12.0"' in updated
-    assert "# Home Assistant 2026.12.0 requires Python 3.14.2+" in updated
+    assert (
+        "# minimum patch. CI uses the exact interpreter patch from .python-version."
+        in updated
+    )
     assert "# Tooling aligned to the Home Assistant 2026.5" in updated
 
 
