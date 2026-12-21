@@ -375,21 +375,6 @@ def update_pyproject(text: str, plan: BaselinePlan) -> str:
                 raise UpdaterError(f"expected one exact {name} pin in pyproject.toml")
             result = result.replace(old, new, 1)
 
-    if plan.current_homeassistant != plan.selected_homeassistant:
-        old_comment = (
-            f"# Home Assistant {plan.current_homeassistant} requires Python 3.14.2+, "
-            "while CI itself uses the"
-        )
-        new_comment = (
-            f"# Home Assistant {plan.selected_homeassistant} requires Python 3.14.2+, "
-            "while CI itself uses the"
-        )
-        if result.count(old_comment) != 1:
-            raise UpdaterError(
-                "expected one exact Home Assistant compatibility comment"
-            )
-        result = result.replace(old_comment, new_comment, 1)
-
     # The exception never changes the default three-day cutoff, and never
     # waives maturity for any transitive package in the selected HA closure.
     next_cutoffs = _cutoffs_for_plan(plan)
