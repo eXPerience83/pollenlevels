@@ -258,6 +258,7 @@ def test_pyproject_updates_exact_two_pins_preserving_other_comments() -> None:
     assert '"homeassistant==2026.12.0"' in updated
     assert '"pytest-homeassistant==2026.12.0"' in updated
     assert (
+        "# Keep the lock within the supported Python 3.14 line and the HA test baseline's\n"
         "# minimum patch. CI uses the exact interpreter patch from .python-version."
         in updated
     )
