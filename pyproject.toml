@@ -16,8 +16,8 @@ test = [
     "pytest-cov==7.1.0",
     "aiointercept==0.1.12",
     "packaging==26.4",
-    "pytest-homeassistant==2026.12.2",
-    "homeassistant==2026.12.2",
+    "pytest-homeassistant==2026.12.3",
+    "homeassistant==2026.12.3",
 ]
 release = [
     { include-group = "lint" },
