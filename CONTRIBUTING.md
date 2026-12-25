@@ -63,6 +63,11 @@ explicitly reframes them as Marketplace work.
   exact uv, then use the committed lock: `uv lock --check`,
   `uv sync --locked --only-group lint`, and
   `uv sync --locked --only-group test`.
+- The `uv-sha256` comment beside `required-version` pins the official Linux GNU
+  amd64 archive for CI jobs using the current checkout. Renovate updates the
+  version and digest together. When reviewing an update, compare the digest
+  with the official release asset. Release validation follows the selected
+  snapshot's tooling, as described in [RELEASING.md](RELEASING.md).
 - Ruff handles linting, import ordering, and formatting through the exact `lint`
   dependency group. Run `uv run --locked --no-sync ruff check .` and
   `uv run --locked --no-sync ruff format --check .`.
