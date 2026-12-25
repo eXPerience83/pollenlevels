@@ -92,7 +92,32 @@ jobs:
 
       - name: Read and validate uv checksum
         id: uv-pin
-        run: python3 scripts/read_uv_pin.py
+        shell: bash
+        run: |
+          # Inspect checkout data without executing checkout code before zizmor.
+          python3 -I - <<'PY'
+          import os
+          import re
+          import tomllib
+          from pathlib import Path
+
+          text = Path("pyproject.toml").read_text(encoding="utf-8")
+          pin = re.search(
+              r"^# renovate: datasource=github-release-attachments depName=astral-sh/uv\n"
+              r'^required-version\s*=\s*"==(?P<version>[0-9]+\.[0-9]+\.[0-9]+)"\n'
+              r"^# uv-sha256: (?P<sha256>[a-f0-9]{64})$",
+              text,
+              re.MULTILINE,
+          )
+          if (
+              pin is None
+              or text.count("uv-sha256:") != 1
+              or tomllib.loads(text)["tool"]["uv"]["required-version"] != f"=={pin['version']}"
+          ):
+              raise SystemExit("Expected one valid uv SHA-256 pin next to required-version")
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
+              output.write(f"sha256={pin['sha256']}\n")
+          PY
 
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
