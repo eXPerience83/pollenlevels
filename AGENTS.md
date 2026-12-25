@@ -323,6 +323,13 @@ check without a separate reviewed decision.
 - Do not combine an unrelated runtime fix with migration, tooling, broad docs,
   dependency upgrades, or release preparation.
 
+- Keep the README focused on the published user experience. Use the changelog
+  and GitHub Releases for version history, and technical guides or issues for
+  dated acceptance evidence and its limits.
+- Check compatibility and versions against the maintained sources of truth.
+  Keep current installation guidance and applicable migration, backup and
+  recovery warnings when reorganizing documentation.
+
 ## Changelog / `CHANGELOG.md`
 
 This section is the repository source of truth for changelog style.
