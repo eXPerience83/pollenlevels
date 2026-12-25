@@ -86,8 +86,9 @@ explicitly reframes them as Marketplace work.
 - Required CI is locked and reproducible. The daily latest-Home-Assistant canary
   is fresh-resolving and advisory: it tests the latest supported official HA/
   pytest pair, without modifying committed pins. The 2026.11.0 floor is
-  tested independently once the locked pair advances. The nightly updater
-  proposes reviewed PRs without auto-merging.
+  tested in an independent, hash-locked full suite even when the locked pair
+  matches the floor. The nightly updater proposes reviewed PRs without
+  auto-merging.
 - Tooling targets Python 3.14 with line length 88, and Ruff preview formatting is
   disabled.
 - The translation source of truth is

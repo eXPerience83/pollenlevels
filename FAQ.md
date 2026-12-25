@@ -215,7 +215,7 @@ backup.
 
 ## 13. Can I choose how many forecast days Pollen Levels requests?
 
-No. Since v3, Pollen Levels always requests 5 forecast days. This
+Pollen Levels always requests five forecast days. This
 keeps the integration simpler and gives all existing sensors the maximum
 available forecast attributes.
 
@@ -232,9 +232,6 @@ forecast data is available on the base pollen sensors through the `forecast`,
 
 If the integration detects legacy per-day forecast entities or settings during
 upgrade, it also creates a persistent Repair warning in Home Assistant.
-
-Since v3, this cleanup has been part of the migration to the fixed
-5-day forecast model.
 
 Update any dashboards, automations, templates or custom cards that reference
 entities such as `sensor.example_grass_d1` or `sensor.example_grass_d2`.
@@ -330,6 +327,129 @@ not require reloading. Plant entries with missing optional index information
 can remain present with an unavailable numeric value.
 
 ---
+
+## Daily summary sensors
+
+The integration creates three current-day summary sensors in addition to the
+individual pollen type and plant sensors:
+
+- `plants_in_season_today`
+  - State: number of plants explicitly marked as in season today.
+  - Key attributes: `plant_codes`, `plant_names`, `in_season_count`,
+    `out_of_season_count`, `unknown_season_count`, `total_plant_count`,
+    `unknown_season_codes`, and `unknown_season_names`.
+  - Missing or non-boolean `inSeason` values are treated as unknown, not false.
+- `overall_pollen_risk_today`
+  - State: highest current-day pollen type index value.
+  - Key attributes: `category`, `description`, `top_pollen_codes`,
+    `top_pollen_names`, `top_pollen_categories`, and `tie_count`.
+  - Tied top pollen types are preserved in the attributes.
+- `top_pollen_types_today`
+  - State: top pollen type name, or comma-separated names when tied.
+  - Key attributes: `top_value`, `top_pollen_codes`, `top_pollen_names`,
+    `top_pollen_categories`, and `tie_count`.
+
+## Dashboard examples
+
+Future values are available as attributes of the base sensor.
+
+```jinja
+{{ state_attr("sensor.example_grass", "tomorrow_value") }}
+{{ state_attr("sensor.example_grass", "d2_value") }}
+```
+
+Home Assistant **does not** color icons natively from attributes.
+If you want **dynamic colors** driven by `color_hex` / `color_rgb`, you have these options:
+
+### Native cards
+
+1) **Entities card** (attribute row)
+
+```yaml
+type: entities
+title: Grass
+entities:
+  - type: attribute
+    entity: sensor.type_grass
+    attribute: category
+    name: Category
+  - type: attribute
+    entity: sensor.type_grass
+    attribute: description
+    name: Index description
+```
+
+> Simple and robust. It shows attributes clearly but **doesn’t color** the icon.
+
+2. **Gauge card** (color by severity based on numeric value)
+
+```yaml
+type: gauge
+entity: sensor.type_grass
+min: 0
+max: 5
+severity:
+  green: 0
+  yellow: 2
+  red: 4
+```
+
+> Color is driven by thresholds, not by `color_hex`.
+
+---
+
+### Custom cards
+
+**Pollen dashboard card (recommended): pollenprognos-card**
+
+If you want a dedicated pollen Lovelace card with forecast visualizations and a visual editor UI,
+**pollenprognos-card** supports this integration.
+The base sensor `forecast`, `tomorrow_*`, `d2_*`, `trend`, and `expected_peak`
+attributes keep their existing format for card compatibility.
+
+- Repo: [pollenprognos-card](https://github.com/krissen/pollenprognos-card)
+- Install: Settings → Marketplace → `pollenprognos-card` (dashboard plugin)
+
+If you need the icon/badge to follow the **exact** API color (`color_hex`):
+
+**Mushroom (mushroom-template-card)**
+
+```yaml
+type: custom:mushroom-template-card
+entity: sensor.type_grass
+primary: >-
+  Grass: {{ states(entity) }} ({{ state_attr(entity, "category") }})
+icon: mdi:grass
+badge_icon: mdi:circle
+badge_color: >-
+  {{ state_attr(entity, "color_hex") or "var(--primary-color)" }}
+```
+
+**button-card**
+
+```yaml
+type: custom:button-card
+entity: sensor.type_grass
+icon: mdi:grass
+show_state: false
+name: '[[[
+  const s = states[entity];
+  const cat = s?.attributes?.category ?? "";
+  return `Grass: ${s?.state ?? "unknown"} (${cat})`;
+]]]'
+color: '[[[
+  const s = states[entity];
+  return s?.attributes?.color_hex || "var(--primary-color)";
+]]]'
+```
+
+## Example API request
+
+```bash
+curl -X GET "https://pollen.googleapis.com/v1/forecast:lookup?key=YOUR_KEY&location.latitude=48.8566&location.longitude=2.3522&days=5&languageCode=es"
+```
+
+> **Note:** Replace `YOUR_KEY` locally and never share full API URLs containing `key=...` publicly.
 
 ## References (official)
 
