@@ -90,10 +90,17 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Read and validate uv checksum
+        id: uv-pin
+        run: python3 scripts/read_uv_pin.py
+
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version-file: pyproject.toml
+          checksum: ${{ steps.uv-pin.outputs.sha256 }}
+          require-checksums: true
+          download-from-astral-mirror: false
           enable-cache: false
 
       - name: Run zizmor
@@ -127,10 +134,17 @@ jobs:
         with:
           python-version-file: .python-version
 
+      - name: Read and validate uv checksum
+        id: uv-pin
+        run: python3 scripts/read_uv_pin.py
+
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version-file: pyproject.toml
+          checksum: ${{ steps.uv-pin.outputs.sha256 }}
+          require-checksums: true
+          download-from-astral-mirror: false
           enable-cache: false
 
       - name: Audit locked Python development dependencies

@@ -127,6 +127,12 @@ modern coverage gate. Historical modern snapshots without a coverage checker
 also run pytest without that gate. Review the validation-mode summary; these
 historical exceptions do not establish current locked/coverage compliance.
 
+Keep the pip path for pre-uv snapshots because it uses their recorded
+`requirements_test.txt` and Python/Ruff policy. The modern path reads its uv
+version from the selected snapshot. The current-checkout CI checksum is
+specific to its pinned version, and older modern snapshots predate that
+metadata, so release validation does not require the new checksum field.
+
 ## 1. Prepare a release pull request (recommended)
 
 For normal stable releases, a release-only pull request is recommended. It
