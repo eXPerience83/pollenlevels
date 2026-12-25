@@ -10,6 +10,7 @@ from pathlib import Path
 
 REQUIRED_FILES: frozenset[str] = frozenset(
     {
+        "LICENSE",
         "manifest.json",
         "__init__.py",
         "config_flow.py",
@@ -88,6 +89,9 @@ def validate_zip(zip_path: Path, expected_release_tag: str | None) -> None:
         corrupt = zf.testzip()
         if corrupt is not None:
             raise SystemExit(f"Corrupt ZIP member: {corrupt}")
+
+        if zf.read("LICENSE") != Path("LICENSE").read_bytes():
+            raise SystemExit("ZIP LICENSE must match the repository license")
 
         print("ZIP structure validated.")
 
