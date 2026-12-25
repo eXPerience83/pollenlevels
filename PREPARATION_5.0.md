@@ -1,10 +1,33 @@
-# Pollen Levels 5.0 — release readiness, upgrade and rollback
+# Pollen Levels 5.0 — upgrade, recovery and release record
 
-> **5.0 release guide.** Pollen Levels 5.0 targets Home Assistant **2026.11.0+**
-> and the built-in Marketplace. This is the release checklist and recovery
-> reference for the final 5.0 line; any optional beta is a separate, explicit
-> release decision. Passing synthetic tests does not establish that every
-> historical Home Assistant installation has been migrated successfully.
+Start with [the installation guide](README.md#installation) for the supported
+Home Assistant versions, then update in place. The preparation notes below
+record the original 5.0 release decisions and the limits of their evidence.
+Use [RELEASING.md](RELEASING.md) for the current maintainer procedure.
+
+## Upgrade and recovery
+
+1. **Make a complete, recoverable Home Assistant backup before upgrading.**
+   Include configuration entries, `.storage`, the Device and Entity
+   Registries, and Recorder. Keep an off-device copy and the recovery key.
+   Stop a container before copying its persisted configuration and local
+   SQLite database. For external Recorder, take a consistent database backup
+   separately.
+2. Let Home Assistant migrate the existing HACS installation into Marketplace
+   if applicable. Update Pollen Levels in place and restart when prompted.
+3. Check locations, sensor identities, custom IDs, dashboards, automations,
+   Recorder history and long-term statistics after restart. See the [FAQ](FAQ.md)
+   for legacy entries and per-day forecast entities.
+4. **Replacing integration files with an older release is not a supported
+   downgrade after stored migrations.** If recovery is needed, restore
+   configuration, registries and Recorder from the same pre-upgrade point.
+   This recovery procedure was not rehearsed for the 5.0 release.
+
+## Historical 5.0 preparation notes
+
+The following sections preserve the scope of the original release preparation.
+Synthetic registry and Recorder fixtures do not establish that authentic
+historical HAOS backups or every Marketplace migration path were tested.
 
 ## Release and compatibility contract
 
@@ -49,7 +72,7 @@ References:
 | Purpose | Workflow / bot | Scope and behavior |
 | --- | --- | --- |
 | Locked mandatory test baseline | `tests.yml` + `lint.yml` | Exact committed `uv.lock` and matching official HA/pytest pair; blocking on PRs |
-| Fixed supported floor | `ha-minimum-compatibility.yml` | **HA 2026.11.0**, never PHACC; do not duplicate full tests when the normal locked pair is already 2026.11.0; run independent full-suite + coverage when normal baseline advances |
+| Fixed supported floor | `ha-minimum-compatibility.yml` | **HA 2026.11.0**, independently hash-locked with a full suite and coverage even when the normal baseline matches |
 | Latest stable HA canary | `ha-compatibility-canary.yml` | Daily, isolated fresh PyPI resolution of newest non-yanked, official stable matching pair; advisory only; report upstream publishing lag, failures and exact versions; never edit lock or PR |
 | HA baseline updater | `ha-test-baseline-updater.yml` | Daily three-day maturity, exact HA + official pytest pairing, narrow lock diff, full tests + coverage; publish reviewable PRs only after validation; no automerge |
 | Routine dependency and action updates | `renovate.json` | Weekly grouped nonmajor GH Action pin updates, reviewed major updates, Python/Ruff/uv tooling rules, three-day release maturity, no automerge; **not** independent HA harness pin drift |
@@ -128,16 +151,6 @@ rather than additional tests added only to increase the coverage percentage:
 6. **Security and package:** review actual dependency advisories, CodeQL,
    CodeRabbit findings, workflow permissions, publisher metadata and exact
    candidate ZIP. CI passing alone is not a security-advisory triage.
-
-For existing HAOS, take a **full off-device backup** with the encryption
-recovery key and Recorder. For container installations, stop the container
-before an offline snapshot/copy of persistent config, `.storage` and SQLite.
-Retain an independent recoverable copy with its recovery credentials.
-For external Recorder databases, create a consistent engine-native backup.
-If recovery is needed, configuration, registries and Recorder must come from
-the same pre-upgrade point in time. This recovery procedure is advice, **not a
-tested or required 5.0 release rehearsal**. Never publish credentials, raw
-`.storage` contents or private coordinates.
 
 A release decision must distinguish what was directly tested from
 unverified paths. If the maintainer accepts residual risk in a final release,
