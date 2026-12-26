@@ -12,7 +12,9 @@ import pytest
 
 from scripts.validate_release_zip import validate_zip
 
+REPOSITORY_LICENSE = Path(__file__).resolve().parents[1] / "LICENSE"
 REQUIRED_FILES = (
+    "LICENSE",
     "manifest.json",
     "__init__.py",
     "config_flow.py",
@@ -30,6 +32,7 @@ VALID_MANIFEST = {"domain": "pollenlevels", "version": "3.0.0rc3"}
 def _valid_members() -> dict[str, bytes]:
     """Return the minimal file members for a valid release ZIP."""
     members = {name: b"" for name in REQUIRED_FILES}
+    members["LICENSE"] = REPOSITORY_LICENSE.read_bytes()
     members["manifest.json"] = json.dumps(VALID_MANIFEST).encode()
     return members
 
@@ -53,10 +56,24 @@ def _valid_zip(tmp_path: Path) -> Path:
     [pytest.param(None, id="without-release-tag"), pytest.param("v3.0.0rc3")],
 )
 def test_valid_release_zip_is_accepted(
-    tmp_path: Path, expected_release_tag: str | None
+    tmp_path: Path, expected_release_tag: str | None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Accept a complete package with an optional matching release tag."""
+    monkeypatch.chdir(tmp_path)
     validate_zip(_valid_zip(tmp_path), expected_release_tag)
+
+
+def test_changed_license_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "LICENSE").write_bytes(b"wrong license")
+    members = _valid_members()
+    members["LICENSE"] = b"wrong license"
+    archive = tmp_path / "pollenlevels.zip"
+    _write_zip(archive, members)
+    with pytest.raises(SystemExit, match="ZIP LICENSE"):
+        validate_zip(archive, None)
 
 
 def test_empty_release_zip_is_rejected(tmp_path: Path) -> None:
@@ -68,7 +85,9 @@ def test_empty_release_zip_is_rejected(tmp_path: Path) -> None:
         validate_zip(zip_path, None)
 
 
-@pytest.mark.parametrize("missing_file", ["button.py", "translations/en.json"])
+@pytest.mark.parametrize(
+    "missing_file", ["LICENSE", "button.py", "translations/en.json"]
+)
 def test_missing_required_file_is_rejected(tmp_path: Path, missing_file: str) -> None:
     """Reject packages missing required root or nested integration files."""
     members = _valid_members()
@@ -165,6 +184,7 @@ def test_malformed_manifest_is_rejected(
 ) -> None:
     """Reject manifests that cannot provide valid integration metadata."""
     members = _valid_members()
+    members["LICENSE"] = REPOSITORY_LICENSE.read_bytes()
     members["manifest.json"] = manifest_content
     zip_path = tmp_path / "malformed-manifest.zip"
     _write_zip(zip_path, members)
@@ -176,6 +196,7 @@ def test_malformed_manifest_is_rejected(
 def test_wrong_manifest_domain_is_rejected(tmp_path: Path) -> None:
     """Reject packages that do not identify the pollenlevels domain."""
     members = _valid_members()
+    members["LICENSE"] = REPOSITORY_LICENSE.read_bytes()
     members["manifest.json"] = json.dumps(
         {"domain": "other", "version": "3.0.0rc3"}
     ).encode()
@@ -198,6 +219,7 @@ def test_missing_or_non_string_manifest_version_is_rejected(
 ) -> None:
     """Reject manifests that do not provide a string version for tag validation."""
     members = _valid_members()
+    members["LICENSE"] = REPOSITORY_LICENSE.read_bytes()
     members["manifest.json"] = json.dumps(manifest).encode()
     zip_path = tmp_path / "invalid-version.zip"
     _write_zip(zip_path, members)
@@ -210,6 +232,7 @@ def test_missing_or_non_string_manifest_version_is_rejected(
 def test_empty_manifest_version_is_rejected(tmp_path: Path, version: str) -> None:
     """Reject empty and whitespace-only manifest versions."""
     members = _valid_members()
+    members["LICENSE"] = REPOSITORY_LICENSE.read_bytes()
     members["manifest.json"] = json.dumps(
         {"domain": "pollenlevels", "version": version}
     ).encode()

@@ -35,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -f "${{ github.workspace }}/pollenlevels.zip"
-          git archive --format=zip --output="${{ github.workspace }}/pollenlevels.zip" HEAD:custom_components/pollenlevels
+          git archive --format=zip --add-file=LICENSE --output="${{ github.workspace }}/pollenlevels.zip" HEAD:custom_components/pollenlevels
 
       - name: Validate ZIP package
         shell: bash
