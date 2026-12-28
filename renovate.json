@@ -13,6 +13,7 @@
   "schedule": [
     "* 0-5 * * 1"
   ],
+  "updateNotScheduled": false,
   "prConcurrentLimit": 5,
   "automerge": false,
   "rebaseWhen": "behind-base-branch",
