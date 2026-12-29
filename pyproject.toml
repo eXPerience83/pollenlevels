@@ -26,8 +26,8 @@ release = [
 
 [tool.uv]
 # renovate: datasource=github-release-attachments depName=astral-sh/uv
-required-version = "==0.13.14"
-# uv-sha256: 7102a7a85acbd33cd847451ead0b1e955ce28029e17ddb6bcc2bbc35f8fa2595
+required-version = "==0.14.0"
+# uv-sha256: 5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9
 default-groups = []
 # Keep transitive packages behind the same supply-chain cooldown as Renovate.
 exclude-newer = "3 days"
