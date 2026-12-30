@@ -285,6 +285,12 @@ actions pinned to reviewed full commit SHAs with readable version comments,
 `shell: bash` for steps using `set -euo pipefail`. Keep actionlint and zizmor
 blocking and do not add broad security ignores to make a workflow pass.
 
+For Tests, Minimum HA Compatibility, Lint, Package Test, hassfest and
+Marketplace catalog validation, cancel superseded runs only within the same
+PR. Give non-PR runs unique groups including run ID and attempt so pending
+evidence is not replaced. Preserve deliberate serialization of state-changing
+workflows.
+
 The Workflow Security workflow also runs weekly and on manual dispatch. The
 scheduled/manual Python dependency audit uses the repository-pinned uv and
 OSV to inspect the locked release tooling group (lint and test), without
